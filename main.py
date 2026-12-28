@@ -72,6 +72,21 @@ def read_specific_transaction(user:user_dependency, db: db_dependency, transacti
     else:
         raise HTTPException(status_code=404, detail="Transaction not found")
 
+@app.delete("/delete/{transaction_id}")
+def delete_todos(user:user_dependency, db: db_dependency, transaction_id: int):
+    if user is None:
+        raise HTTPException (status_code=401, detail='Failed Authentication')
+    
+    todo = db.query(Transaction).filter(Transaction.owner_id == user.get('id')).filter(Transaction.id == transaction_id).first()
+
+    if todo is None:
+        raise HTTPException(status_code=404, detail="Todo not found")
+
+    db.query(Transaction).filter(Transaction.owner_id == user.get('id')).filter(Transaction.id == transaction_id).delete()
+
+    db.commit()
+
+    return JSONResponse(status_code=200,content={"message":"Transaction deleted Successfully"})
 
 @app.get ("/transactions/filter")
 def transaction_filter(db: db_dependency, user: user_dependency,
