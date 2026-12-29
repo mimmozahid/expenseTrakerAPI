@@ -40,7 +40,7 @@ user_dependency = Annotated[dict, Depends(ger_current_user)]
 app.include_router(auth.router)
 
 
-@app.post('/transactions')
+@app.post('/transaction')
 def create_transactions(user:user_dependency, db:db_dependency, new_transaction:Create_transaction):
     if user is None:
         raise HTTPException (status_code=401, detail='Failed Authentication')
@@ -49,7 +49,8 @@ def create_transactions(user:user_dependency, db:db_dependency, new_transaction:
     db.add(transaction_model)
     db.commit()
 
-    return JSONResponse(status_code=201,content={"message":"Transactions Created Successfully"})
+    return JSONResponse(status_code=201,content={"message":"Transaction Created Successfully"})
+
 
 
 @app.get('/transactions')
@@ -72,6 +73,25 @@ def read_specific_transaction(user:user_dependency, db: db_dependency, transacti
     else:
         raise HTTPException(status_code=404, detail="Transaction not found")
 
+
+@app.put('/update/transaction/{transaction_id}')
+def update_transaction(user:user_dependency, db: db_dependency, transaction_id: int, updata_transaction: Update_transaction):
+    if user is None:
+        raise HTTPException (status_code=401, detail='Failed Authentication')
+        
+    specific_transaction = db.query(Transaction).filter(Transaction.owner_id == user.get('id')).filter(Transaction.id == transaction_id).first()
+    if specific_transaction is None:
+        raise HTTPException(status_code=404, detail='Transaction not found')
+
+    update_data = updata_transaction.model_dump(exclude_unset=True)
+    for key,value in update_data.items():
+        setattr(specific_transaction, key, value)
+
+    db.commit()
+    return JSONResponse(status_code=200, content={'message':'Transaction update successfully'})
+
+
+
 @app.delete("/delete/{transaction_id}")
 def delete_todos(user:user_dependency, db: db_dependency, transaction_id: int):
     if user is None:
@@ -80,13 +100,15 @@ def delete_todos(user:user_dependency, db: db_dependency, transaction_id: int):
     todo = db.query(Transaction).filter(Transaction.owner_id == user.get('id')).filter(Transaction.id == transaction_id).first()
 
     if todo is None:
-        raise HTTPException(status_code=404, detail="Todo not found")
+        raise HTTPException(status_code=404, detail="Transaction not found")
 
     db.query(Transaction).filter(Transaction.owner_id == user.get('id')).filter(Transaction.id == transaction_id).delete()
 
     db.commit()
 
     return JSONResponse(status_code=200,content={"message":"Transaction deleted Successfully"})
+
+
 
 @app.get ("/transactions/filter")
 def transaction_filter(db: db_dependency, user: user_dependency,
@@ -112,3 +134,4 @@ def transaction_filter(db: db_dependency, user: user_dependency,
         filters.append(Transaction.amount <= max_amount)
 
     return db.query(Transaction).filter(*filters).all()
+
